@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-paths.sh\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-branch.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-file.sh\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-check.sh\"",
+            "timeout": 900
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(just:*)",
+      "Bash(uv sync:*)",
+      "Bash(uv run pytest:*)",
+      "Bash(uv run ruff:*)",
+      "Bash(uv run mypy:*)",
+      "Bash(uv run deptry:*)",
+      "Bash(uv run kb:*)",
+      "Bash(uv lock --check:*)",
+      "Bash(uv tree:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Edit(./.copier-answers.yml)",
+      "Edit(./.github/workflows/**)",
+      "Edit(./eval/recordings/**)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push origin main:*)",
+      "Bash(uv add:*)",
+      "Bash(uv remove:*)",
+      "Bash(uv pip install:*)",
+      "Bash(pip install:*)",
+      "Bash(uv lock --upgrade:*)",
+      "Bash(docker compose down -v:*)",
+      "Bash(docker volume rm:*)",
+      "Bash(gh pr merge:*)",
+      "Bash(gh pr edit:*)",
+      "Bash(gh label:*)",
+      "Bash(gh issue edit:*)",
+      "Bash(git commit --no-verify:*)",
+      "Bash(git push --no-verify:*)",
+      "Bash(LEFTHOOK=0:*)"
+    ],
+    "ask": [
+      "Edit(./pyproject.toml)",
+      "Edit(./uv.lock)",
+      "Edit(./.python-version)",
+      "Edit(./migrations/**)",
+      "Edit(./ontology/**)",
+      "Edit(./sources.yaml)",
+      "Edit(./eval/retrieval.yaml)",
+      "Edit(./tests/architecture/**)",
+      "Edit(./tests/unit/fakes.py)",
+      "Edit(./docs/api/**)",
+      "Edit(./docker/**)",
+      "Edit(./.opengrep/**)",
+      "Edit(./lefthook.yml)",
+      "Edit(./.claude/**)",
+      "Edit(./.change-policy)",
+      "Edit(./scripts/check-*)"
+    ]
+  }
+}

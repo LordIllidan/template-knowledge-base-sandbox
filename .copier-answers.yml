@@ -1,0 +1,12 @@
+# Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
+_commit: '7041428'
+_src_path: .
+db_name: kb_example
+description: Example knowledge base (RAG + knowledge graph)
+domain: example
+github_org: my-org
+http_port: 5100
+ontology_namespace: https://example.org/example/ontology#
+owner: team-platform
+project_name: kb-example
+system_name: my-system

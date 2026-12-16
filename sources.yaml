@@ -1,0 +1,54 @@
+# Ingestion sources (validated by `kb sources check` in `just check`). Every source is synced on its schedule
+# by the worker, or on demand: `kb sync <id>` / POST /api/sources/<id>/sync.
+#   connector: filesystem (options: path, glob)
+#            | http (options: urls)
+#            | git (options: url (https), ref (default main), path, glob; private repos: GIT_TOKEN)
+#            | confluence (options: url (https://<site>.atlassian.net/wiki), space; CONFLUENCE_USER/TOKEN)
+#            | s3 (options: bucket, prefix, glob, endpoint, region; AWS credential chain)
+#            | sharepoint (options: site, drive, path, glob; SHAREPOINT_TENANT_ID/CLIENT_ID/CLIENT_SECRET)
+#   webhook: true = POST /api/sources/<id>/webhook signed with WEBHOOK_SECRET queues a sync
+#   tenant: tenant the documents belong to (multi-tenant deployments; default "default")
+#   formats: Markdown, text, HTML, PDF (text layer), Word .docx, PowerPoint .pptx, Excel .xlsx
+#            (one glob per source; "**/*" takes every supported format, other files are skipped)
+#   chunking: max_chars, overlap_chars
+#   extraction_profile: subset of the ontology used to extract facts from this source
+#   acl: groups that may see the documents (empty = everyone with kb.read)
+#   contextualize: situate every chunk in its document before embedding (contextual retrieval)
+
+extraction_profiles:
+  default:
+    classes: []
+    relations: []
+
+sources:
+  - id: handbook
+    connector: filesystem
+    options:
+      path: eval/corpus/public
+      glob: "**/*.md"
+    schedule_minutes: 60
+    chunking:
+      max_chars: 1200
+      overlap_chars: 150
+    extraction_profile: default
+    contextualize: true
+    acl: []
+
+  - id: internal
+    connector: filesystem
+    options:
+      path: eval/corpus/internal
+      glob: "**/*.md"
+    schedule_minutes: 60
+    acl: [management]
+
+  # A Git repository with documentation (Markdown, Office files); private: GIT_TOKEN read-only token.
+  # - id: engineering-docs
+  #   connector: git
+  #   options:
+  #     url: https://github.com/example/handbook.git
+  #     ref: main
+  #     path: docs
+  #     glob: "**/*.md"
+  #   schedule_minutes: 30
+  #   acl: [engineering]

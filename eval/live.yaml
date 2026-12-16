@@ -1,0 +1,14 @@
+# Thresholds of the live eval (`just eval-live`, workflow eval-live.yml): the cases of eval/retrieval.yaml
+# against the configured embedding model and Claude, answers graded by a judge model. Raise them as the
+# base improves; a drop is a regression of the models, prompts or data, not only of the code.
+thresholds:
+  k: 3
+  recall_at_k: 0.85
+  mrr: 0.7
+  extraction_precision: 0.8
+  extraction_recall: 0.8
+  answer_correctness: 0.8
+  answer_groundedness: 0.9
+  grounded_rate: 0.85
+  # Whole run (all models, input + output tokens): a prompt or context change that multiplies cost fails.
+  max_total_tokens: 400000

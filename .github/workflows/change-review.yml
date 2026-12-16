@@ -1,0 +1,71 @@
+# Material for the human reviewer (docs/references/change-review.md): the review pack (change map by layer,
+# review-first files, tests) is posted as one pull request comment that is updated on every push, and the PR
+# description must explain every changed file, test and risk. Both are deterministic (no LLM).
+name: change-review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+permissions: {}
+
+concurrency:
+  group: change-review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  review-pack:
+    name: review pack (change map for the reviewer)
+    if: contains(fromJSON('["opened", "synchronize", "reopened"]'), github.event.action)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write # posts and updates the review pack comment on this PR
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build the review pack
+        run: |
+          bash scripts/review-pack.sh "origin/${BASE_REF}" > "$RUNNER_TEMP/review-pack.md"
+          cat "$RUNNER_TEMP/review-pack.md" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          BASE_REF: ${{ github.base_ref }}
+      - name: Post or update the review pack comment
+        # Pull requests from forks get a read-only token: the pack stays in the job summary.
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          { echo '<!-- review-pack -->'; cat "$RUNNER_TEMP/review-pack.md"; } > "$RUNNER_TEMP/comment.md"
+          id="$(gh api "repos/${REPO}/issues/${PR}/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- review-pack -->")) | .id' | head -n 1)"
+          if [ -n "$id" ]; then
+            gh api --method PATCH "repos/${REPO}/issues/comments/${id}" -F "body=@$RUNNER_TEMP/comment.md" > /dev/null
+          else
+            gh pr comment "$PR" --repo "$REPO" --body-file "$RUNNER_TEMP/comment.md"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+
+  description:
+    name: PR description (changes, testing, risks explained)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the PR description
+        run: |
+          printf '%s\n' "$PR_BODY" > "$RUNNER_TEMP/body.md"
+          bash scripts/check-pr-description.sh "$RUNNER_TEMP/body.md" "origin/${BASE_REF}"
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_REF: ${{ github.base_ref }}
+          CHANGE_POLICY_APPROVED: ${{ join(github.event.pull_request.labels.*.name, ',') }}

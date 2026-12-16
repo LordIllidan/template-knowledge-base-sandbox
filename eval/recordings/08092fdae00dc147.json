@@ -1,0 +1,19 @@
+{
+  "entities": [
+    {
+      "name": "Anna Kowalska",
+      "type": "Person"
+    },
+    {
+      "name": "Nordwind Sp. z o.o.",
+      "type": "Organization"
+    }
+  ],
+  "relations": [
+    {
+      "subject": "Anna Kowalska",
+      "relation": "worksFor",
+      "object": "Nordwind Sp. z o.o."
+    }
+  ]
+}

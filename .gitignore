@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.py[cod]
+.coverage
+.coverage.*
+coverage/
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+mutants/
+.claude/state/
+.env
+.env.*
+eval-report.json

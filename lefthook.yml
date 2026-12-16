@@ -1,0 +1,30 @@
+# Git hooks shared by humans and agents. Install: `just setup` (runs `lefthook install` if available).
+pre-commit:
+  parallel: true
+  commands:
+    format:
+      glob: '*.py'
+      run: uv run ruff format --check {staged_files}
+    lint:
+      glob: '*.py'
+      run: uv run ruff check {staged_files}
+    secrets:
+      # gitleaks is a standalone binary (https://github.com/gitleaks/gitleaks). CI always scans.
+      run: |
+        if command -v gitleaks >/dev/null 2>&1; then
+          gitleaks git --staged --no-banner --redact
+        else
+          echo "gitleaks not installed: skipping local secret scan (CI will scan)"
+        fi
+
+pre-push:
+  commands:
+    branch:
+      # Changes reach main only through a pull request (docs/references/quality-gates.md, Enforcement).
+      use_stdin: true
+      run: bash scripts/check-push-target.sh
+    policy:
+      # Same deterministic change policy as CI (edited tests, skips, suppressions, gate config, deps, size).
+      run: just policy
+    check-fast:
+      run: just check-fast

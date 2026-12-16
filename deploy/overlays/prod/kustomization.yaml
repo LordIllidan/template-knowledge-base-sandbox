@@ -1,0 +1,38 @@
+# Production: external PostgreSQL with pgvector and Apache AGE (docs/decisions/0002-postgres-hosting.md),
+# at least two API replicas with a HorizontalPodAutoscaler. The Secret `kb-example-secrets` is created
+# outside git (External Secrets Operator, Sealed Secrets, or `kubectl create secret`); its keys are listed in
+# docs/references/operations.md#secrets. The release pipeline pins the image by digest:
+#   cd deploy/overlays/prod && kustomize edit set image app=ghcr.io/my-org/kb-example@sha256:<digest>
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - api-hpa.yaml
+images:
+  - name: app
+    newName: ghcr.io/my-org/kb-example
+    newTag: "0.1.0"
+configMapGenerator:
+  - name: settings
+    behavior: merge
+    literals:
+      # OIDC issuer and audience of the bearer tokens (JWKS from the issuer's discovery document).
+      - AUTH_ISSUER=https://login.example.invalid/
+      - AUTH_AUDIENCE=kb-example
+patches:
+  - target:
+      kind: Deployment
+      name: api
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+      - op: add
+        path: /spec/template/spec/topologySpreadConstraints
+        value:
+          - maxSkew: 1
+            topologyKey: kubernetes.io/hostname
+            whenUnsatisfiable: ScheduleAnyway
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/component: api

@@ -1,0 +1,51 @@
+# Agent harness configuration (sourced by scripts/check-*.sh and .claude/hooks/*.sh).
+# Patterns are extended regular expressions (grep -E) on repo-relative paths / added lines.
+# Rules and rationale: docs/references/agent-harness.md. This file is gate configuration itself.
+
+# Paths whose changes trigger the Stop-hook gate.
+WATCH_PATHS="src tests migrations ontology sources.yaml eval"
+# Existing tests: agents must not edit or delete them (new test files are fine).
+TEST_PATTERN='^tests/(unit|integration)/.*test_[^/]+\.py$'
+# Files and declarations counted for "the number of tests must not drop".
+TEST_COUNT_FILE_PATTERN='^tests/.*\.py$'
+TEST_DECL_PATTERN='^\s*def test_'
+# Added lines that skip tests.
+SKIP_PATTERN='pytest\.mark\.(skip|skipif|xfail)|pytest\.skip\(|unittest\.skip|importorskip'
+# Added lines that suppress rules.
+SUPPRESS_PATTERN='# *noqa|# *type: *ignore|# *pyright: *ignore|# *nosec|nosemgrep|# *pragma: *no cover'
+# Gate configuration: tool config, architecture tests, eval thresholds, hooks, CI, this policy.
+PROTECTED_PATTERN='^(pyproject\.toml|uv\.lock|\.python-version|tests/architecture/|tests/unit/fakes\.py|eval/retrieval\.yaml|ontology/shapes\.ttl|scripts/|lefthook\.yml|justfile|\.change-policy|renovate\.json|\.claude/|\.github/|\.opengrep/|docker/)'
+# Dependency manifests (new packages need a human: slopsquatting).
+DEPENDENCY_PATTERN='(pyproject\.toml|uv\.lock)$'
+# Not counted for the change size.
+SIZE_EXCLUDE_PATTERN='uv\.lock|docs/api/openapi\.json|eval/recordings/.*|\.md'
+MAX_CHANGED_LINES=800
+# Added lines in these paths are not checked for skips/suppressions (docs, the policy itself).
+POLICY_EXCLUDE_PATTERN='[^:]*\.md:|\.change-policy:|scripts/check-[^:]*:|\.claude/|tests/architecture/'
+# Test-first (red on the base code) and flakiness checks run on these test files.
+TEST_FIRST_PATTERN='^tests/(unit|integration)/.*test_[^/]+\.py$'
+# Non-test files added with tests that must exist when running them against the base code.
+TEST_SUPPORT_PATTERN='^tests/.*(conftest|fakes|__init__)\.py$'
+# Command run in the base worktree before `just test-files`.
+TEST_SETUP='uv sync --locked -q'
+FLAKY_RUNS=5
+# Local agent loop: fix attempts before escalating to a human.
+MAX_FIX_ATTEMPTS=3
+# Lines passed back to the agent from a failed gate.
+ERROR_PATTERN='error|Error|FAILED|failed|assert|ontology:|would reformat|violation|BLOCKED'
+
+# --- Change review (docs/references/change-review.md): scripts/review-pack.sh, check-pr-description.sh ---
+# Test files in the review pack (shown as their own layer, described in "## Testing").
+REVIEW_TEST_PATTERN='^tests/'
+# Architecture layers top-down ("Name|regex" per line, first match wins); the rest is "Other".
+REVIEW_LAYERS='Delivery: API, MCP, CLI|^src/kb/(api|mcp_server)/|^src/kb/(cli|bootstrap)\.py
+Application: use cases, ports|^src/kb/application/
+Domain: model, ontology rules|^src/kb/domain/
+Infrastructure: PostgreSQL, AGE, models, connectors|^src/kb/infrastructure/|^migrations/
+Knowledge: ontology, sources, eval|^(ontology|eval)/|^sources\.yaml
+Build, deploy, config|^(Dockerfile|compose\.yaml|docker/|pyproject\.toml)'
+# Paths the reviewer must look at first whatever their size (grep -Ei); gate config and dependency manifests
+# are added automatically.
+RISK_PATTERN='auth|acl|security|permission|^migrations/|postgres\.py|graph\.py|llm\.py|^ontology/|sources\.yaml|docs/api/openapi\.json|Dockerfile|compose\.yaml'
+# Generated files left out of the review pack and the PR description check.
+REVIEW_EXCLUDE_PATTERN='^uv\.lock$'

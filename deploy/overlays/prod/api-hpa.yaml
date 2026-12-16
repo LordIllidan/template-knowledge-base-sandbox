@@ -1,0 +1,22 @@
+# Scales the API on CPU (needs metrics-server). Search and answers are CPU- and I/O-bound per request; the
+# database connection pool (10 per pod) caps how far this can go: max replicas x 10 < max_connections.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: kb-example-api
+  labels:
+    app.kubernetes.io/component: api
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: api
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70

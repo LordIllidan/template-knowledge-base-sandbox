@@ -1,0 +1,43 @@
+# Retrieval and extraction quality gates (`kb eval`, run in CI against eval/corpus with the deterministic
+# hash embedder and recorded extractions). Add a case for every question users ask that the base got wrong.
+# expected_answer: reference for the judge in `kb eval --answers` (eval-live.yml, thresholds in eval/live.yaml).
+thresholds:
+  k: 3
+  recall_at_k: 0.85
+  mrr: 0.7
+  extraction_precision: 0.9
+  extraction_recall: 0.9
+
+retrieval:
+  - question: Gdzie ma siedzibę Nordwind?
+    expect_documents: [o-firmie.md]
+    expected_answer: "Nordwind ma siedzibę w Gdańsku."
+  - question: Jak długa jest gwarancja na pompę ciepła?
+    expect_documents: [gwarancja.md]
+    expected_answer: "5 lat na pompy ciepła Aura i 7 lat na sprężarkę, pod warunkiem corocznego przeglądu w autoryzowanym serwisie."
+  - question: Kto odpowiada za jakość w firmie?
+    expect_documents: [zespol.md]
+    expected_answer: "Anna Kowalska, dyrektor ds. jakości w Nordwind Sp. z o.o."
+  - question: Czy Aura 12 spełnia wymagania GDPR?
+    expect_documents: [zgodnosc.md]
+    expected_answer: "Tak, moduł zdalnego monitoringu Aura 12 jest zgodny z RODO (GDPR): dane są pseudonimizowane i właściciel może je usunąć."
+  - question: Jakie urządzenia grzewcze produkuje firma?
+    expect_documents: [o-firmie.md]
+    expected_answer: "Pompy ciepła powietrze-woda: Aura 12 (12 kW) i Aura 20 (20 kW)."
+  - question: Ile trwa przyjazd serwisu po awarii?
+    expect_documents: [gwarancja.md]
+    expected_answer: "Serwis przyjeżdża w ciągu 48 godzin od zgłoszenia w dni robocze."
+  - question: Jakie produkty planowane są na 2027 rok?
+    expect_documents: [plan-2027.md]
+    groups: [management]
+    expected_answer: "Pompa Aura 30 dla budynków wielorodzinnych (oraz biuro sprzedaży w Berlinie)."
+
+extraction:
+  - text: Anna Kowalska pracuje dla Nordwind Sp. z o.o. jako dyrektor ds. jakości.
+    expect:
+      - [Anna Kowalska, worksFor, Nordwind Sp. z o.o.]
+  - text: Nordwind produkuje dwie pompy ciepła powietrze-woda, Aura 12 i Aura 20. Aura 12 jest zgodna z RODO.
+    expect:
+      - [Nordwind, manufactures, Aura 12]
+      - [Nordwind, manufactures, Aura 20]
+      - [Aura 12, compliesWith, RODO]
