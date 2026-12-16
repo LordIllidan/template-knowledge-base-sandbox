@@ -1,0 +1,136 @@
+# Quality gates. CI runs the SAME `just` recipes as developers and agents (no extra logic here),
+# plus checks that need the pull request context (API breaking changes) or Docker images.
+# Actions are pinned to full commit SHAs (supply-chain hardening); Renovate updates them.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: 'true'
+  UV_LOCKED: '1'
+
+jobs:
+  check:
+    name: check (format, ruff, mypy, ontology, unit + architecture + integration tests, eval, coverage, contract)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+        with:
+          tool: just
+      - name: Dependencies (uv.lock must be committed and up to date)
+        run: |
+          uv sync --locked || {
+            echo "uv.lock missing or outdated: run 'uv lock' locally and commit uv.lock."
+            exit 1
+          }
+      # Integration tests start PostgreSQL 18 + pgvector + Apache AGE (docker/postgres) with Testcontainers
+      # and include `kb eval`: retrieval and extraction quality below eval/retrieval.yaml thresholds fails here.
+      - run: just check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: coverage
+          path: coverage/
+          retention-days: 7
+
+  api-breaking-changes:
+    name: API breaking changes (oasdiff)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      OASDIFF_VERSION: 1.43.0
+      BASE_REF: ${{ github.base_ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install oasdiff (checksum verified)
+        run: |
+          base="https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}"
+          file="oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL -o "$file" "$base/$file"
+          curl -sSfL -o checksums.txt "$base/checksums.txt"
+          grep " $file\$" checksums.txt | sha256sum -c -
+          tar -xzf "$file" oasdiff
+      - name: Compare docs/api/openapi.json with the base branch
+        run: |
+          if ! git cat-file -e "origin/${BASE_REF}:docs/api/openapi.json" 2>/dev/null; then
+            echo "No contract on ${BASE_REF} yet: nothing to compare."; exit 0
+          fi
+          git show "origin/${BASE_REF}:docs/api/openapi.json" > base-openapi.json
+          ./oasdiff breaking base-openapi.json docs/api/openapi.json --fail-on ERR \
+            || { echo "Breaking API change: see docs/references/retrieval-api.md#compatibility"; exit 1; }
+
+  image:
+    name: image (build, smoke test, SBOM, vulnerability scan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      IMAGE: app:${{ github.sha }}
+      SYFT_VERSION: 1.57.2
+      GRYPE_VERSION: 0.122.1
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t "$IMAGE" .
+      - name: Smoke test (/healthz/live, anonymous business call is 401, runs as non-root)
+        run: |
+          docker run -d --rm -p 8080:8000 -e DATABASE_URL=postgresql://unused@localhost/unused --name smoke "$IMAGE"
+          for _ in $(seq 1 30); do curl -sf http://localhost:8080/healthz/live && break; sleep 1; done
+          curl -sf http://localhost:8080/healthz/live
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8080/api/search \
+            -H 'content-type: application/json' -d '{"query":"x"}')" = 401
+          test "$(docker inspect -f '{{.Config.User}}' "$IMAGE")" != ""
+          docker stop smoke
+      - name: Install syft + grype (checksum verified)
+        run: |
+          for tool in "anchore/syft:syft:${SYFT_VERSION}" "anchore/grype:grype:${GRYPE_VERSION}"; do
+            IFS=: read -r repo name version <<<"$tool"
+            base="https://github.com/${repo}/releases/download/v${version}"
+            file="${name}_${version}_linux_amd64.tar.gz"
+            curl -sSfL -o "$file" "$base/$file"
+            curl -sSfL -o "${name}-checksums.txt" "$base/${name}_${version}_checksums.txt"
+            grep " $file\$" "${name}-checksums.txt" | sha256sum -c -
+            tar -xzf "$file" "$name"
+          done
+      - name: SBOM (CycloneDX)
+        run: ./syft "$IMAGE" -o cyclonedx-json=sbom.cdx.json
+      - name: Vulnerability scan (fails on high/critical with a fix available)
+        run: ./grype sbom:sbom.cdx.json --only-fixed --fail-on high
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: sbom
+          path: sbom.cdx.json
+          retention-days: 30

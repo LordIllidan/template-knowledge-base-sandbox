@@ -1,0 +1,43 @@
+# Project SAST rules (Opengrep, Semgrep-compatible syntax). Run in CI: security.yml `sast` job.
+# Add a rule here when a security review finding repeats. Every message says how to fix it.
+rules:
+  - id: jwt-validation-weakened
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Weakening token validation accepts forged or foreign tokens. Configure AUTH_ISSUER / AUTH_AUDIENCE /
+      AUTH_JWKS_URL instead of switching checks off (kb.api.auth).
+    pattern-either:
+      - pattern: 'jwt.decode(..., options={..., "verify_signature": False, ...}, ...)'
+      - pattern: jwt.decode(..., algorithms=[..., "none", ...], ...)
+
+  - id: unsafe-deserialization
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Documents and model output are untrusted. Use yaml.safe_load and json; never pickle, marshal or
+      yaml.load with a full loader.
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+      - pattern: marshal.loads(...)
+      - pattern: yaml.load(...)
+      - pattern: yaml.unsafe_load(...)
+
+  - id: model-output-executed
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Language model output is data, not code or instructions (agent-harness R19). Parse it with the JSON
+      schema and check it with Ontology.check.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+      - pattern: subprocess.$F(..., shell=True, ...)
+
+  - id: cors-any-origin
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Any origin with credentials exposes the API to every website. List the allowed origins explicitly.
+    pattern: CORSMiddleware(..., allow_origins=["*"], ...)

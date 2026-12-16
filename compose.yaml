@@ -1,0 +1,63 @@
+# Local development: PostgreSQL 18 + pgvector + Apache AGE. `just db` starts it and applies migrations.
+# `just up` also starts the API and the worker from the image (profile `app`) with OpenAI embeddings:
+# export OPENAI_API_KEY first (and ANTHROPIC_API_KEY with LLM_PROVIDER=claude for extraction and answers).
+# The password is for this local container only; deployments take DATABASE_URL and keys from a secret store.
+services:
+  db:
+    build: docker/postgres
+    image: kb-example-postgres:local
+    environment:
+      POSTGRES_USER: kb
+      POSTGRES_PASSWORD: kb-local-only
+      POSTGRES_DB: kb_example
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kb -d kb_example"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api: &app
+    profiles: [app]
+    build: .
+    image: kb-example:local
+    command: ["sh", "-c", "kb migrate && kb serve"]
+    environment: &app-env
+      DATABASE_URL: postgresql://kb:kb-local-only@db:5432/kb_example
+      DATABASE_ROLE: kb_app
+      EMBEDDING_PROVIDER: openai
+      EMBEDDING_BASE_URL: https://api.openai.com/v1
+      EMBEDDING_MODEL: text-embedding-3-small
+      EMBEDDING_SPACE: openai-3-small-1536
+      EMBEDDING_DIMENSIONS: "1536"
+      EMBEDDING_API_KEY: ${OPENAI_API_KEY:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-none}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GIT_TOKEN: ${GIT_TOKEN:-}
+      # Local only: every request is this user with all scopes. Deployments set AUTH_ISSUER instead.
+      AUTH_DEV_SUBJECT: local-developer
+      LOG_FORMAT: json
+      OTEL_SERVICE_NAME: kb-example
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    volumes:
+      - ./sources.yaml:/app/sources.yaml:ro
+      - ./eval/corpus:/app/eval/corpus:ro
+    ports:
+      - "127.0.0.1:5100:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker:
+    <<: *app
+    command: ["kb", "worker"]
+    ports: []
+    depends_on:
+      api:
+        condition: service_started
+
+volumes:
+  db-data:

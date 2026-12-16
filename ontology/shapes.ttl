@@ -1,0 +1,52 @@
+@prefix : <https://example.org/example/ontology#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# SHACL shapes: constraints on the stored knowledge graph (`kb ontology validate`). Per-fact domain/range is
+# enforced at extraction time; shapes add cardinality and cross-fact rules a single extraction cannot see.
+
+:EntityShape a sh:NodeShape ;
+    sh:targetClass :Agent, :Product, :Regulation, :Location ;
+    sh:property [
+        sh:path rdfs:label ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "Każda encja ma dokładnie jedną nazwę."@pl ;
+    ] .
+
+:PersonShape a sh:NodeShape ;
+    sh:targetClass :Person ;
+    sh:property [
+        sh:path :worksFor ;
+        sh:class :Organization ;
+        sh:message "Osoba pracuje tylko dla organizacji."@pl ;
+    ] .
+
+:ProductShape a sh:NodeShape ;
+    sh:targetClass :Product ;
+    sh:property [
+        sh:path [ sh:inversePath :manufactures ] ;
+        sh:minCount 1 ;
+        sh:severity sh:Warning ;
+        sh:message "Produkt bez producenta: brakuje faktu manufactures w źródłach."@pl ;
+    ] ;
+    sh:property [
+        sh:path :compliesWith ;
+        sh:class :Regulation ;
+    ] .
+
+:OrganizationShape a sh:NodeShape ;
+    sh:targetClass :Organization ;
+    sh:property [
+        sh:path :headquarteredIn ;
+        sh:maxCount 1 ;
+        sh:class :Location ;
+        sh:message "Organizacja ma najwyżej jedną siedzibę."@pl ;
+    ] ;
+    sh:property [
+        sh:path :subsidiaryOf ;
+        sh:disjoint :partnerOf ;
+        sh:message "Spółka zależna nie jest jednocześnie partnerem tej samej organizacji."@pl ;
+    ] .

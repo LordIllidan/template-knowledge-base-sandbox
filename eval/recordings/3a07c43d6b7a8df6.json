@@ -1,0 +1,37 @@
+{
+  "entities": [
+    {
+      "name": "Nordwind",
+      "type": "Organization"
+    },
+    {
+      "name": "Aura 12",
+      "type": "Product"
+    },
+    {
+      "name": "Aura 20",
+      "type": "Product"
+    },
+    {
+      "name": "RODO",
+      "type": "Regulation"
+    }
+  ],
+  "relations": [
+    {
+      "subject": "Nordwind",
+      "relation": "manufactures",
+      "object": "Aura 12"
+    },
+    {
+      "subject": "Nordwind",
+      "relation": "manufactures",
+      "object": "Aura 20"
+    },
+    {
+      "subject": "Aura 12",
+      "relation": "compliesWith",
+      "object": "RODO"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+* @my-org/team-platform
+
+# API contract, the ontology (meaning of the data) and supply-chain/build rules need a second look.
+/docs/api/ @my-org/team-platform @my-org/team-platform
+/ontology/ @my-org/team-platform
+/eval/retrieval.yaml @my-org/team-platform
+/pyproject.toml @my-org/team-platform
+/uv.lock @my-org/team-platform
+/docker/ @my-org/team-platform
+/tests/architecture/ @my-org/team-platform
+/.github/ @my-org/team-platform

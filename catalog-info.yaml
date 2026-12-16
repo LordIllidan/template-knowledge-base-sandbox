@@ -1,0 +1,33 @@
+# Backstage catalog entity. The system wrapper repo aggregates these files.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: kb-example
+  description: Example knowledge base (RAG + knowledge graph)
+  annotations:
+    github.com/project-slug: my-org/kb-example
+  tags:
+    - python
+    - rag
+    - knowledge-graph
+    - postgresql
+spec:
+  type: service
+  lifecycle: experimental
+  owner: team-platform
+  system: my-system
+  providesApis:
+    - kb-example-api
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: kb-example-api
+  description: Search, graph and answer API of kb-example
+spec:
+  type: openapi
+  lifecycle: experimental
+  owner: team-platform
+  system: my-system
+  definition:
+    $text: ./docs/api/openapi.json

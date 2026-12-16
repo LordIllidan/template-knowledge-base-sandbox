@@ -1,0 +1,85 @@
+@prefix : <https://example.org/example/ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix vann: <http://purl.org/vocab/vann/> .
+@prefix kbs: <urn:kb:schema#> .
+
+# Domain ontology (OWL): entity classes and the relations allowed between them. Extraction may only produce
+# these; every class and relation needs labels @pl and @en and a skos:definition (`kb ontology lint`).
+# kbs:temporal true marks relations that hold for a period (extraction dates them; queries take as_of).
+# Change it like code: a PR, an entry in ontology/CHANGELOG.md, then `kb ontology diff` / `migrate`.
+
+<https://example.org/example/ontology#> a owl:Ontology ;
+    rdfs:label "example ontology"@en ;
+    vann:preferredNamespaceUri "https://example.org/example/ontology#" ;
+    owl:versionInfo "1" .
+
+# --- classes -----------------------------------------------------------------------------------------------
+
+:Agent a owl:Class ;
+    rdfs:label "Podmiot"@pl, "Agent"@en ;
+    skos:definition "Osoba albo organizacja, która może działać i odpowiadać za coś."@pl .
+
+:Organization a owl:Class ;
+    rdfs:subClassOf :Agent ;
+    rdfs:label "Organizacja"@pl, "Organization"@en ;
+    skos:definition "Firma, spółka, instytucja albo jej jednostka."@pl .
+
+:Person a owl:Class ;
+    rdfs:subClassOf :Agent ;
+    rdfs:label "Osoba"@pl, "Person"@en ;
+    skos:definition "Konkretny człowiek wymieniony z imienia i nazwiska."@pl .
+
+:Product a owl:Class ;
+    rdfs:label "Produkt"@pl, "Product"@en ;
+    skos:definition "Wyrób albo model wyrobu oferowany przez organizację."@pl .
+
+:Regulation a owl:Class ;
+    rdfs:label "Regulacja"@pl, "Regulation"@en ;
+    skos:definition "Akt prawny, norma albo wymaganie, z którym coś musi być zgodne."@pl .
+
+:Location a owl:Class ;
+    rdfs:label "Miejsce"@pl, "Location"@en ;
+    skos:definition "Miasto, region albo kraj."@pl .
+
+# --- relations ---------------------------------------------------------------------------------------------
+
+:worksFor a owl:ObjectProperty ;
+    rdfs:label "pracuje dla"@pl, "works for"@en ;
+    skos:definition "Osoba jest zatrudniona w organizacji albo dla niej pracuje."@pl ;
+    rdfs:domain :Person ;
+    rdfs:range :Organization ;
+    kbs:temporal true .
+
+:manufactures a owl:ObjectProperty ;
+    rdfs:label "produkuje"@pl, "manufactures"@en ;
+    skos:definition "Organizacja produkuje albo oferuje produkt."@pl ;
+    rdfs:domain :Organization ;
+    rdfs:range :Product .
+
+:compliesWith a owl:ObjectProperty ;
+    rdfs:label "jest zgodny z"@pl, "complies with"@en ;
+    skos:definition "Produkt spełnia wymagania regulacji."@pl ;
+    rdfs:domain :Product ;
+    rdfs:range :Regulation .
+
+:headquarteredIn a owl:ObjectProperty ;
+    rdfs:label "ma siedzibę w"@pl, "headquartered in"@en ;
+    skos:definition "Organizacja ma siedzibę w danym miejscu."@pl ;
+    rdfs:domain :Organization ;
+    rdfs:range :Location .
+
+:subsidiaryOf a owl:ObjectProperty, owl:TransitiveProperty ;
+    rdfs:label "jest spółką zależną"@pl, "subsidiary of"@en ;
+    skos:definition "Organizacja jest kontrolowana przez inną organizację."@pl ;
+    rdfs:domain :Organization ;
+    rdfs:range :Organization .
+
+:partnerOf a owl:ObjectProperty, owl:SymmetricProperty ;
+    rdfs:label "jest partnerem"@pl, "partner of"@en ;
+    skos:definition "Dwie organizacje współpracują na podstawie umowy partnerskiej."@pl ;
+    rdfs:domain :Organization ;
+    rdfs:range :Organization ;
+    kbs:temporal true .

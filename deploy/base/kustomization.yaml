@@ -1,0 +1,37 @@
+# Base for every environment (docs/references/operations.md): API (`kb serve`, `kb migrate` as an init
+# container), worker (`kb worker`), Service, PodDisruptionBudget and the non-secret settings.
+# No secrets here: each environment provides the Secret `kb-example-secrets` (keys in the runbook).
+# Containers use the image `app`: each overlay maps it to a registry, tag or digest (`images`).
+# The MCP server (`kb mcp`) speaks stdio: agents start it themselves, it is not a cluster workload.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namePrefix: kb-example-
+labels:
+  - pairs:
+      app.kubernetes.io/name: kb-example
+      app.kubernetes.io/part-of: my-system
+    includeSelectors: true
+resources:
+  - api.yaml
+  - worker.yaml
+configMapGenerator:
+  # Non-secret settings (src/kb/infrastructure/settings.py). Overlays merge their own values.
+  - name: settings
+    literals:
+      - LOG_LEVEL=INFO
+      # Row level security applies to this role whatever user DATABASE_URL names (migration 0010).
+      - DATABASE_ROLE=kb_app
+      - LOG_FORMAT=json
+      - OTEL_SERVICE_NAME=kb-example
+      # OpenTelemetry Collector (traces + metrics over OTLP/HTTP); empty = not exported. Overlays set it.
+      - OTEL_EXPORTER_OTLP_ENDPOINT=
+      - EMBEDDING_PROVIDER=openai
+      - EMBEDDING_BASE_URL=https://api.openai.com/v1
+      - EMBEDDING_MODEL=text-embedding-3-small
+      - EMBEDDING_SPACE=openai-3-small-1536
+      - EMBEDDING_DIMENSIONS=1536
+      - LLM_PROVIDER=claude
+      - RERANK_PROVIDER=none
+      - AUTH_GROUPS_CLAIM=groups
+      # git (Git sources) needs a writable HOME; the root filesystem is read-only.
+      - HOME=/tmp

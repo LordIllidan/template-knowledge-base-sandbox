@@ -1,0 +1,56 @@
+@prefix : <https://example.org/example/ontology#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+# Controlled vocabularies (SKOS). A concept typed with an ontology class (e.g. `a :Regulation`) normalizes
+# entity names: "GDPR" and "RODO" become one entity. Concepts without a class only expand queries:
+# a question about "urządzenia grzewcze" also finds "pompa ciepła" (skos:narrower via skos:broader).
+
+:Regulations a skos:ConceptScheme ;
+    skos:prefLabel "Regulacje"@pl, "Regulations"@en .
+
+:ProductCategories a skos:ConceptScheme ;
+    skos:prefLabel "Kategorie produktów"@pl, "Product categories"@en .
+
+:Organizations a skos:ConceptScheme ;
+    skos:prefLabel "Organizacje"@pl, "Organizations"@en .
+
+:Places a skos:ConceptScheme ;
+    skos:prefLabel "Miejsca"@pl, "Places"@en .
+
+:GDPR a skos:Concept, :Regulation ;
+    skos:inScheme :Regulations ;
+    skos:prefLabel "RODO"@pl, "GDPR"@en ;
+    skos:altLabel "Ogólne rozporządzenie o ochronie danych", "General Data Protection Regulation",
+        "rozporządzenie 2016/679" ;
+    skos:definition "Rozporządzenie UE 2016/679 o ochronie danych osobowych."@pl .
+
+:Ecodesign a skos:Concept, :Regulation ;
+    skos:inScheme :Regulations ;
+    skos:prefLabel "Ekoprojekt"@pl, "Ecodesign"@en ;
+    skos:altLabel "dyrektywa Ekoprojekt", "Ecodesign Directive", "ErP" ;
+    skos:definition "Wymagania UE dotyczące efektywności energetycznej produktów."@pl .
+
+:HeatingDevice a skos:Concept ;
+    skos:inScheme :ProductCategories ;
+    skos:prefLabel "urządzenie grzewcze"@pl, "heating device"@en ;
+    skos:altLabel "urządzenia grzewcze", "ogrzewanie" ;
+    skos:definition "Urządzenie, które wytwarza ciepło dla budynku."@pl .
+
+:HeatPump a skos:Concept ;
+    skos:inScheme :ProductCategories ;
+    skos:broader :HeatingDevice ;
+    skos:prefLabel "pompa ciepła"@pl, "heat pump"@en ;
+    skos:altLabel "pompy ciepła" ;
+    skos:definition "Urządzenie grzewcze pobierające ciepło z powietrza, gruntu albo wody."@pl .
+
+:Nordwind a skos:Concept, :Organization ;
+    skos:inScheme :Organizations ;
+    skos:prefLabel "Nordwind Sp. z o.o."@pl ;
+    skos:altLabel "Nordwind", "Nordwind sp. z o.o." ;
+    skos:definition "Producent pomp ciepła (przykładowa organizacja korpusu testowego)."@pl .
+
+:Gdansk a skos:Concept, :Location ;
+    skos:inScheme :Places ;
+    skos:prefLabel "Gdańsk"@pl, "Gdansk"@en ;
+    skos:definition "Miasto w Polsce."@pl .

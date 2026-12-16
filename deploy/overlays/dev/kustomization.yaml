@@ -1,0 +1,41 @@
+# Development cluster (kind, k3d, Docker Desktop): one PostgreSQL 18 + pgvector + AGE from docker/postgres,
+# offline embeddings, no language model, dev authentication. Images are built locally (docs/references/operations.md):
+#   docker build -t kb-example:local . && docker build -t kb-example-postgres:local docker/postgres
+#   kubectl apply -k deploy/overlays/dev
+# The password below is for this throwaway database only (as in compose.yaml), never for a shared cluster.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - postgres.yaml
+labels:
+  - pairs:
+      app.kubernetes.io/name: kb-example
+      app.kubernetes.io/part-of: my-system
+    includeSelectors: true
+images:
+  - name: app
+    newName: kb-example
+    newTag: local
+  - name: postgres-age
+    newName: kb-example-postgres
+    newTag: local
+configMapGenerator:
+  - name: settings
+    behavior: merge
+    literals:
+      - LOG_LEVEL=DEBUG
+      - EMBEDDING_PROVIDER=hash
+      - EMBEDDING_SPACE=hash-256
+      - EMBEDDING_MODEL=hash
+      - EMBEDDING_DIMENSIONS=256
+      - LLM_PROVIDER=none
+      # Every request is this user with all scopes; refused as soon as AUTH_ISSUER is set.
+      - AUTH_DEV_SUBJECT=dev-cluster
+secretGenerator:
+  - name: kb-example-secrets
+    literals:
+      - DATABASE_URL=postgresql://kb:kb-local-only@kb-example-postgres:5432/kb_example
+  - name: kb-example-postgres
+    literals:
+      - POSTGRES_PASSWORD=kb-local-only

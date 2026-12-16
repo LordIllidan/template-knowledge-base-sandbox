@@ -1,0 +1,31 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests", ":semanticCommits"],
+  "minimumReleaseAge": "7 days",
+  "internalChecksFilter": "strict",
+  "rangeStrategy": "bump",
+  "lockFileMaintenance": { "enabled": true, "schedule": ["before 6am on monday"] },
+  "packageRules": [
+    {
+      "description": "PostgreSQL extensions move together with the image: apache/age (PG major) and postgresql-NN-pgvector.",
+      "groupName": "postgres image",
+      "matchFileNames": ["docker/postgres/Dockerfile"]
+    },
+    {
+      "description": "Python runtime: .python-version, requires-python and the Dockerfile image together.",
+      "groupName": "python",
+      "matchDepNames": ["python"]
+    },
+    {
+      "description": "Language model SDK: check the extraction eval (just eval with LLM_PROVIDER=claude) before merging.",
+      "groupName": "anthropic",
+      "matchPackageNames": ["anthropic"]
+    },
+    {
+      "description": "Test and analysis tooling: automerge minor/patch when CI is green.",
+      "matchPackageNames": ["pytest**", "ruff", "mypy", "deptry", "mutmut", "testcontainers", "types-**"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true
+    }
+  ]
+}

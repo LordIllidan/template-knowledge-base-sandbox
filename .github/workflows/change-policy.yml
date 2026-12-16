@@ -1,0 +1,59 @@
+# Agent harness gates on pull requests (docs/references/agent-harness.md). Independent of the agent: hooks
+# can be skipped locally, CI cannot. Humans approve intended exceptions with labels approved:<kind>
+# (tests, suppressions, gates, dependencies, size, characterization); relabeling re-runs the checks.
+name: change-policy
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions: {}
+
+concurrency:
+  group: change-policy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  policy:
+    name: change policy (tests, suppressions, gates, dependencies, size)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check change policy against the base branch
+        run: bash scripts/check-change-policy.sh "origin/${BASE_REF}"
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          CHANGE_POLICY_APPROVED: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+
+  new-tests:
+    name: new tests (fail first on base code, not flaky)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+        with:
+          tool: just
+      - name: Dependencies (uv.lock must be committed and up to date)
+        run: |
+          uv sync --locked || {
+            echo "uv.lock missing or outdated: run 'uv lock' locally and commit uv.lock."
+            exit 1
+          }
+      - name: Test-first and flakiness checks for new or changed tests
+        run: bash scripts/check-new-tests.sh "origin/${BASE_REF}"
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          CHANGE_POLICY_APPROVED: ${{ join(github.event.pull_request.labels.*.name, ',') }}
